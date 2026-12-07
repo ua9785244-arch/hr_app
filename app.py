@@ -11,7 +11,25 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from sklearn.metrics import confusion_matrix, roc_curve
+st.set_page_config(
+    page_title="HR Attrition Prediction System",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
+hide_st_style = """
+            <style>
+            /* إخفاء الفوتر */
+            footer {visibility: hidden;}
+            /* إخفاء قائمة الهامبرجر */
+            #MainMenu {visibility: hidden;}
+            /* إخفاء زرار الـ Deploy */
+            [data-testid="stAppDeployButton"] {visibility: hidden;}
+            /* إخفاء زرار الـ Fork والـ GitHub */
+            [data-testid="stToolbarActions"] {visibility: hidden;}
+            </style>
+            """
+st.markdown(hide_st_style, unsafe_allow_html=True)
 import attrition_core as core
 
 DEFAULT_FILE = Path(__file__).with_name("employees_english.csv")

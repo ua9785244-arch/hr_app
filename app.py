@@ -16,10 +16,17 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
 hide_st_style = """
             <style>
-            #MainMenu {visibility: hidden;}
+            /* إخفاء الفوتر */
             footer {visibility: hidden;}
+            /* إخفاء قائمة الهامبرجر */
+            #MainMenu {visibility: hidden;}
+            /* إخفاء زرار الشير والـ Fork */
+            [data-testid="stToolbarActions"] {visibility: hidden;}
+            /* إخفاء زرار الـ Deploy */
+            [data-testid="stAppDeployButton"] {visibility: hidden;}
             </style>
             """
 st.markdown(hide_st_style, unsafe_allow_html=True)

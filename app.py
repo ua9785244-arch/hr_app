@@ -19,13 +19,17 @@ st.set_page_config(
 
 hide_st_style = """
             <style>
-            #MainMenu {visibility: hidden;}
-            footer {visibility: hidden;}
+            /* إخفاء الشريط العلوي بالكامل */
             header {visibility: hidden;}
+            /* إخفاء الفوتر */
+            footer {visibility: hidden;}
+            /* إخفاء قائمة الهامبرجر (النقط التلاتة) */
+            #MainMenu {visibility: hidden;}
+            /* إخفاء زرار الـ Dark/Light Mode */
+            [data-testid="stThemeSwitcher"] {visibility: hidden;}
             </style>
             """
 st.markdown(hide_st_style, unsafe_allow_html=True)
-
 import attrition_core as core
 
 DEFAULT_FILE = Path(__file__).with_name("employees_english.csv")

@@ -11,6 +11,20 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from sklearn.metrics import confusion_matrix, roc_curve
+st.set_page_config(
+    page_title="HR Attrition Prediction System",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+hide_st_style = """
+            <style>
+            #MainMenu {visibility: hidden;}
+            footer {visibility: hidden;}
+            header {visibility: hidden;}
+            </style>
+            """
+st.markdown(hide_st_style, unsafe_allow_html=True)
 
 import attrition_core as core
 

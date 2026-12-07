@@ -19,14 +19,17 @@ st.set_page_config(
 
 hide_st_style = """
             <style>
-            /* إخفاء الشريط العلوي بالكامل */
-            header {visibility: hidden;}
-            /* إخفاء الفوتر */
+            /* إخفاء الفوتر (Made with Streamlit) */
             footer {visibility: hidden;}
+            
             /* إخفاء قائمة الهامبرجر (النقط التلاتة) */
             #MainMenu {visibility: hidden;}
-            /* إخفاء زرار الـ Dark/Light Mode */
-            [data-testid="stThemeSwitcher"] {visibility: hidden;}
+            
+            /* إخفاء شريط الأدوات العلوي (Share, Edit, GitHub) */
+            [data-testid="stToolbar"] {visibility: hidden;}
+            
+            /* إخفاء زرار Deploy */
+            [data-testid="stAppDeployButton"] {visibility: hidden;}
             </style>
             """
 st.markdown(hide_st_style, unsafe_allow_html=True)

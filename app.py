@@ -550,6 +550,8 @@ def login_page():
         with st.container(border=True):
             {AUTH_MODES[0]: _signin_form, AUTH_MODES[1]: _signup_form,
              AUTH_MODES[2]: _verify_form, AUTH_MODES[3]: _forgot_form}[mode]()
+        if auth.support_email():
+            st.caption(f"💬 Need help? Email us at {auth.support_email()}")
 
 
 def logout():
@@ -567,9 +569,12 @@ def topbar(user):
         f'<span class="badge {"free" if user["plan"] == "free" else ""}">'
         f'{plan["icon"]} {plan["label"]}</span></span>'
         f"<span>📂 {left_over}</span></div>", unsafe_allow_html=True)
-    left, admin_col, middle, right = st.columns([5, 1.3, 1.3, 1])
+    left, admin_col, help_col, middle, right = st.columns([4, 1.3, 1.4, 1.3, 1])
     if auth.is_admin(user) and admin_col.button("🛠 Admin", use_container_width=True):
         st.session_state["view"] = "admin"
+        st.rerun()
+    if help_col.button("💬 Support", use_container_width=True):
+        st.session_state["view"] = "support"
         st.rerun()
     if middle.button("💎 Plans", use_container_width=True):
         st.session_state["view"] = "plans"
@@ -583,8 +588,15 @@ def coming_soon_box(plan_key):
     with st.container(border=True):
         st.markdown(f"#### Sorry 😞\n**{plan['icon']} {plan['label']}** cannot be bought online yet.")
         st.write("Online payment is a future feature and is not available yet.")
-        st.caption("For now, please ask the administrator to activate this plan for your account.")
-        if st.button("OK", key="coming_soon_ok"):
+        st.caption("For now, please contact support and we will activate this plan for your account.")
+        ok_col, help_col = st.columns(2)
+        if ok_col.button("OK", key="coming_soon_ok", use_container_width=True):
+            st.session_state.pop("checkout_plan", None)
+            st.rerun()
+        if help_col.button("💬 Contact support", key="coming_soon_support", type="primary",
+                           use_container_width=True):
+            st.session_state["support_subject"] = f"Plan request: {plan['label']}"
+            st.session_state["view"] = "support"
             st.session_state.pop("checkout_plan", None)
             st.rerun()
 
@@ -626,6 +638,40 @@ def plans_page(user):
     if chosen in auth.PLANS:
         coming_soon_box(chosen)
     if st.button("← Back"):
+        st.session_state["view"] = "app"
+        st.rerun()
+
+
+def support_page(user):
+    """Contact form: the message is emailed to the support mailbox (SUPPORT_EMAIL)."""
+    st.markdown("## 💬 Support")
+    st.caption("Tell us what you need. We will answer by email.")
+    flash = st.session_state.pop("support_flash", None)
+    if flash:
+        st.success(flash)
+    if not auth.support_configured():
+        st.info("Support by email is not set up on this server yet.")
+    else:
+        n = st.session_state.get("support_n", 0)  # a new number gives empty fields after a send
+        if st.session_state.get("support_subject"):
+            st.session_state[f"support_subject_{n}"] = st.session_state.pop("support_subject")
+        with st.form("support_form"):
+            name = st.text_input("Your name", value=user["name"], max_chars=60, key=f"support_name_{n}")
+            email = st.text_input("Your email (we reply here)", value=user["email"], max_chars=120,
+                                  key=f"support_email_{n}")
+            subject = st.text_input("Subject", max_chars=100, key=f"support_subject_{n}")
+            message = st.text_area("Message", max_chars=auth.SUPPORT_MAX_MESSAGE, height=180,
+                                   placeholder="Describe your question or problem...",
+                                   key=f"support_message_{n}")
+            sent = st.form_submit_button("Send message", type="primary", use_container_width=True)
+        if sent:
+            ok, text = auth.send_support_message(user, name, email, subject, message)
+            if ok:
+                st.session_state["support_flash"] = text
+                st.session_state["support_n"] = n + 1
+                st.rerun()
+            st.error(text)
+    if st.button("← Back", key="support_back"):
         st.session_state["view"] = "app"
         st.rerun()
 
@@ -724,6 +770,9 @@ def main():
         return
     if view_name == "admin":
         admin_page(user)
+        return
+    if view_name == "support":
+        support_page(user)
         return
     source = st.session_state.get("source")
     if source is None:

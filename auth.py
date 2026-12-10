@@ -37,6 +37,9 @@ CODE_MINUTES = 15        # how long an emailed code stays valid
 CODE_MAX_ATTEMPTS = 5    # wrong guesses allowed for one code
 RESEND_SECONDS = 60      # shortest time between two emails to the same person
 SMTP_TIMEOUT = 15
+SUPPORT_MAX_PER_HOUR = 3     # support messages one person may send in an hour
+SUPPORT_MIN_MESSAGE = 10
+SUPPORT_MAX_MESSAGE = 2000
 
 # limit=None means unlimited. Free is a lifetime allowance; paid plans reset
 # with every 30-day billing period.
@@ -167,13 +170,15 @@ def email_configured() -> bool:
                 and os.environ.get("SMTP_PASSWORD"))
 
 
-def send_email(to: str, subject: str, body: str) -> bool:
+def send_email(to: str, subject: str, body: str, reply_to: str | None = None) -> bool:
     """Sends one plain-text email through the SMTP server named in the environment."""
     if not email_configured():
         return False
     message = EmailMessage()
     message["From"] = os.environ.get("MAIL_FROM") or os.environ["SMTP_USER"]
     message["To"], message["Subject"] = to, subject
+    if reply_to:
+        message["Reply-To"] = reply_to
     message.set_content(body)
     host = os.environ["SMTP_HOST"]
     try:
@@ -324,6 +329,46 @@ def reset_password(email: str, code: str, new_password: str) -> tuple:
         conn.execute("DELETE FROM email_codes WHERE user_id = ?", (user["id"],))
         _log(conn, user["id"], "password_reset", email)
     return True, "Password changed. You can log in with the new password."
+
+
+def support_email() -> str:
+    """The mailbox that receives support messages (environment variable SUPPORT_EMAIL)."""
+    return os.environ.get("SUPPORT_EMAIL", "").strip()
+
+
+def support_configured() -> bool:
+    return bool(support_email()) and email_configured()
+
+
+def send_support_message(user: dict | None, name: str, email: str, subject: str, message: str) -> tuple:
+    """Emails a support request to SUPPORT_EMAIL. Returns (ok, message)."""
+    if not support_configured():
+        return False, "Support by email is not set up on this server yet."
+    clean = lambda text: " ".join(text.split())  # noqa: E731  (no line breaks inside email headers)
+    name, email, subject = clean(name)[:60], clean(email).lower(), clean(subject)[:100]
+    message = message.strip()
+    if not name:
+        return False, "Please enter your name."
+    if not EMAIL_RE.match(email) or len(email) > 120:
+        return False, "Please enter a valid email address, so that we can reply."
+    if len(subject) < 3:
+        return False, "Please write a short subject (at least 3 characters)."
+    if not SUPPORT_MIN_MESSAGE <= len(message) <= SUPPORT_MAX_MESSAGE:
+        return False, (f"Please write a message of {SUPPORT_MIN_MESSAGE} to "
+                       f"{SUPPORT_MAX_MESSAGE} characters.")
+    since = (_now() - timedelta(hours=1)).isoformat()
+    with closing(_connect()) as conn:
+        recent = conn.execute("SELECT COUNT(*) FROM activity WHERE action = 'support_sent'"
+                              " AND detail = ? AND created_at > ?", (email, since)).fetchone()[0]
+    if recent >= SUPPORT_MAX_PER_HOUR:
+        return False, "You have sent several messages already. Please wait a while before writing again."
+    who = f"user #{user['id']}, plan {user['plan']}" if user else "not logged in"
+    body = f"From: {name} <{email}> ({who})\n\n{message}\n"
+    if not send_email(support_email(), f"[Support] {subject}", body, reply_to=email):
+        log_event(user["id"] if user else None, "support_failed", email)
+        return False, "We could not send your message. Please try again later."
+    log_event(user["id"] if user else None, "support_sent", email)
+    return True, f"Thank you, {name}! We received your message and will reply to {email}."
 
 
 def authenticate(email: str, password: str) -> tuple:
